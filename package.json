@@ -1,9 +1,9 @@
 {
   "name": "synth-personas",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Synthetic personas — Codex/Claude Code skills + TypeScript CLI for fan-out panel-style LLM feedback against ~80 curated personas.",
+  "description": "Synthetic personas — Codex/Claude Code skills + TypeScript CLI for fan-out panel-style LLM feedback against 163 curated personas.",
   "license": "MIT",
   "workspaces": [
     "packages/*"
@@ -12,7 +12,12 @@
     "build": "npm run build -w @sociosim/synth-personas-core && npm run build -w @sociosim/synth-personas-cli",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "cli": "npm run --workspace @sociosim/synth-personas-cli start --"
+    "cli": "node packages/cli/dist/index.js",
+    "capture": "tsx scripts/capture-landing.ts"
+  },
+  "devDependencies": {
+    "playwright-core": "1.60.0",
+    "tsx": "^4.16.0"
   },
   "engines": {
     "node": ">=20.10"

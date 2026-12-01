@@ -1,0 +1,69 @@
+# Reusable panel for stress-testing a one-line or elevator pitch.
+# Workflow: put the pitch in ./incoming-pitch-strong.md, then from the repo root:
+#   synth-personas run evaluations/pitch-panel-strong.yaml --limit 5    # cheap smoke test
+#   synth-personas run evaluations/pitch-panel-strong.yaml
+# The deliverable is runs/<ts>-pitch-panel-strong/report.md. The objections that recur
+# under headline_objection are the panel's top objections.
+name: "pitch-panel-strong"
+description: "153 simulated investors, founders, journalists and operators react to a short pitch."
+
+artifact:
+  path: "./incoming-pitch-strong.md"      # swap the contents per pitch; path stays put
+  kind: "pitch_deck"
+  title: "Incoming one-liner"
+
+persona_selection:
+  categories:                      # 153 personas: every category except dev_audience
+    - billionaires
+    - vcs
+    - angels
+    - investors
+    - media
+    - podcasters
+    - scientists
+    - public_intellectuals
+  tags_any: []
+  tags_all: []
+  include_slugs: []
+  exclude_slugs: []
+  limit: null                      # use --limit 5 for a cheap smoke test first
+  shuffle: false
+
+model:
+  default: "google/gemini-3-flash-preview"   # cheap and fast, with a sensible score spread
+  temperature: 0.7
+  max_tokens: 1200
+
+rubric:
+  - name: "clarity"
+    description: "After one read, is it obvious what they do and who it's for? Penalize jargon and buzzwords."
+    scale: [1, 10]
+  - name: "problem_significance"
+    description: "Is the problem real, frequent, and painful enough that someone would pay to remove it?"
+    scale: [1, 10]
+  - name: "differentiation"
+    description: "Is there a credible reason this wins over the obvious alternative (incl. 'do nothing' / a spreadsheet / an incumbent)?"
+    scale: [1, 10]
+  - name: "market_opportunity"
+    description: "If it works, is the addressable market or impact real and reachable?"
+    scale: [1, 10]
+  - name: "pull_to_learn_more"
+    description: "Does this one line make you want the full deck or a meeting? Write a check, learn more, or pass?"
+    scale: [1, 10]
+
+extra_questions:
+  - id: "headline_objection"
+    prompt: "Your single biggest objection to this pitch, in your own voice. One sentence."
+  - id: "would_take_meeting"
+    prompt: "Would you take a 30-minute meeting on the strength of this line alone? Yes/No and why."
+
+runner:
+  concurrency: 20
+  retry_max_attempts: 5
+  timeout_seconds: 120
+
+output:
+  dir: "../runs"
+  keep_raw_responses: true
+  synthesis: false
+  synthesis_model: "anthropic/claude-opus-4.7"

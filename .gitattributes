@@ -1,0 +1,2 @@
+# The cold_viewer example pins sha256 hashes of these files; keep their bytes identical on every platform.
+evaluations/cold-viewer/** text eol=lf

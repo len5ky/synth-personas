@@ -1,12 +1,13 @@
 {
   "name": "@sociosim/synth-personas-core",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Synth-persona evaluation engine — fan-out LLM calls to a panel of persona profiles and aggregate structured feedback.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },

@@ -1,0 +1,66 @@
+# Example: mode cold_viewer. Would a stranger scrolling Instagram understand
+# this ad and stop for it? No rubric and no roleplay primer: each viewer sees
+# the ad one beat at a time and answers keep or swipe after every beat (a
+# swipe is final), then answers a fixed set of plain questions about what
+# they saw.
+#
+# Everything this task needs ships in evaluations/cold-viewer/:
+#   beats.json             a made-up 10-second ad for a made-up product, "Example CI"
+#   personas/dev_audience/ three fictional developer viewers (not real people)
+#   panel.manifest.json    the frozen panel: each persona file's sha256 and the set hash
+#
+# Try it from the repo root. validate-task and simulate make no API call and
+# need no key:
+#   synth-personas validate-task evaluations/cold-viewer.example.yaml
+#   synth-personas show-prompt evaluations/cold-viewer.example.yaml -p cv-backend-dev
+#   synth-personas simulate evaluations/cold-viewer.example.yaml -p cv-backend-dev --swipe-at 1 --out seat.json
+#   synth-personas run evaluations/cold-viewer.example.yaml       # needs OPENROUTER_API_KEY
+# `simulate` plays one seat against a stub and records every request, so you
+# can confirm no request contains a beat the viewer has not reached.
+#
+# Your own ad: copy this file and the cold-viewer/ directory, then
+# 1. Rewrite beats.json. It holds what the viewer sees and hears, in order,
+#    and nothing else; each beat starts where the previous one ends.
+# 2. Write your viewers in the sparse template: five labelled paragraphs, no
+#    headings, no sample quotes, no style_notes. The persona files in the
+#    bundled library use the critic template and are refused here.
+#      Work and current workflow: (60 words max)
+#      Tools and alternatives: (60)
+#      Pressures this month: (40)
+#      Channel habits: (30)
+#      Evidenced preferences: (40)
+#    Check each file with `synth-personas validate-persona <path>`.
+# 3. Freeze the panel. The set hash is sha256 over one "slug:sha256" line per
+#    persona, in manifest order:
+#      cd evaluations/cold-viewer
+#      for s in cv-backend-dev cv-frontend-lead cv-student; do
+#        printf '%s:%s\n' "$s" "$(sha256sum personas/dev_audience/$s.md | cut -d' ' -f1)"
+#      done > panel.set.txt
+#      sha256sum panel.set.txt        # this is set_sha256
+#    Write each file's sha256 and the set hash into panel.manifest.json
+#    (persona paths are relative to the manifest), and put the same set hash
+#    in panel.set_sha256 below. Editing, adding, removing or reordering a
+#    persona afterwards changes the hashes and the run is refused.
+mode: cold_viewer
+name: "cold-viewer-example"
+artifact:
+  path: "./cold-viewer/beats.json"
+  kind: "ad_script"                  # sponsored_post | ad_script | hook | landing_first_screen
+  title: "Example CI 10-second ad"
+viewing:
+  surface: "Instagram"
+  account: "exampleci"
+  format: "video"                    # video | image
+  sound: "on"                        # on | off
+  caption: null                      # first 90 characters, then "... more", only if the ad has one
+  cta: null                          # platform button label, only if the ad has one
+panel:
+  manifest: "./cold-viewer/panel.manifest.json"
+  set_sha256: "09fd77735dfa2ebaaf37f2944811a4e1e39d64f0b7c62c45ead5caee600a9aa8"
+model:
+  default: "google/gemini-3-flash-preview"
+  temperature: 0.7
+runner:
+  concurrency: 10
+output:
+  dir: "../runs"

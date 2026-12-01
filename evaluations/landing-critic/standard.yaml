@@ -1,0 +1,73 @@
+# Standard rubric and questions for the landing-page-critic protocol.
+# `synth-personas landing-critic` reads this file, adds the page (capture dir, url, facts)
+# and one fixed judge block per model, and writes the resulting tasks to <runDir>/tasks/.
+# Same rubric items and extra_questions as evaluations/landing-panel.example.yaml, on a 1-100 scale.
+name: "landing-critic"
+description: "Developer personas critique a landing page's layout, design, glanceability and buying intent."
+
+persona_selection:
+  categories: [dev_audience]
+  include_slugs: []
+  exclude_slugs: []
+  limit: null
+
+rubric:
+  - name: "first_glance_clarity"
+    description: "From the fold alone, can you tell what it does, which tools it works with, and whether it's for you? Penalize clever headlines that make you scroll to find out."
+    scale: [1, 100]
+    anchors:
+      "30": "I read the whole fold and still can't say what it does or which tools it works with."
+      "60": "I get the category but had to read the subhead twice to know if it's for me."
+      "90": "Headline plus one line told me what it is, which editors and agents it covers, and that it's for me."
+  - name: "visual_hierarchy"
+    description: "Does your eye land on the right things in the right order (headline, proof, CTA), or does everything compete? Judge size, weight, contrast and spacing."
+    scale: [1, 100]
+    anchors:
+      "30": "Everything shouts at the same volume; my eye bounced around and landed on decoration."
+      "60": "Headline wins, but two or three secondary elements pull at me right after it."
+      "90": "Headline, then proof, then the button, in that order, without me trying."
+  - name: "cta_prominence"
+    description: "Is the next step obvious and low-friction for a developer (install, try free, read docs)? Is it clear what happens when you click, and what it costs?"
+    scale: [1, 100]
+    anchors:
+      "30": "I had to look for the button."
+      "60": "Found it, but it competes with the nav or other buttons."
+      "90": "The button is the first thing after the headline, and I know what it costs and what happens when I click."
+  - name: "trust_and_proof"
+    description: "Does anything make you believe it works and won't mess with your machine: a real product demo, privacy/network claims you can check, source, changelog, named users? Marketing adjectives don't count."
+    scale: [1, 100]
+    anchors:
+      "30": "Nothing here I could verify; it's adjectives and a mockup."
+      "60": "A believable demo and one or two checkable claims, but no source, changelog or real users."
+      "90": "I could verify the claims myself (source, network behavior, install counts or named users) before installing."
+  - name: "design_quality"
+    description: "Does it look made by people with taste who ship good dev tools (typography, color, restraint, polish), or like a template? Compare with the dev-tool sites you respect."
+    scale: [1, 100]
+    anchors:
+      "30": "Template or AI-generated look; inconsistent type and spacing."
+      "60": "Clean, competent dev-tool look, but interchangeable with a dozen others."
+      "90": "Distinctive and restrained; it looks like the people who made it sweat the details of their tools too."
+  - name: "mobile_fit"
+    description: "On a 390px phone screen, is the fold readable and does the CTA survive? Would you bother reading this on your phone after seeing it linked on HN or X?"
+    scale: [1, 100]
+    anchors:
+      "30": "On the phone the fold is cut off or unreadable and the button falls below the fold."
+      "60": "Readable on the phone, but I'd have to scroll to find the point or the button."
+      "90": "On the phone the headline, what it is and the button all fit on the first screen and read cleanly."
+  - name: "copy_credibility"
+    description: "Does the copy sound like a developer wrote it for developers: concrete, specific, no hype? Or does it read like marketing, AI filler, or jokes that cost clarity?"
+    scale: [1, 100]
+    anchors:
+      "30": "Hype, filler or jokes where facts should be; reads like marketing wrote it."
+      "60": "Mostly concrete, with a few lines that are cute instead of informative."
+      "90": "Every line is specific and checkable; sounds like a developer explaining their tool to another developer."
+
+extra_questions:
+  - id: "buying_intent"
+    prompt: "After seeing the whole page, how far would you actually go today?"
+    options: ["close the tab", "bookmark for later", "install the free version", "would pay"]
+  - id: "what_stopped_you"
+    prompt: "In one sentence: what stopped you from going one step further up that ladder? (If you'd pay, what almost stopped you.)"
+  - id: "one_change"
+    prompt: "The single change to this page that would move you one step up the intent ladder. Be specific: what to add, cut, or move."
+

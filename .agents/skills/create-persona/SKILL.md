@@ -1,12 +1,12 @@
 ---
 name: create-persona
 description: |
-  Author a new synth-personas persona profile end-to-end: pick the slot, research from primary 2024–2026 sources, write the 9-section body with traceable verbatim quotes, validate via the CLI, and update the index. TRIGGER when the user asks to "add a persona", "create a persona for X", "write up X as a persona", or "add N more VCs/founders/investors/journalists" to the library. DO NOT trigger for: using the persona library against an artifact (that's `synth-personas`), releasing the public mirror (that's `release-public`), or editing personas in a project's private personas directory (different sourcing rules — consult the user directly).
+  Author a new synth-personas persona profile end-to-end: pick the slot, research from primary 2024–2026 sources, write the 9-section body with traceable verbatim quotes, validate via the CLI, and update the index. TRIGGER when the user asks to "add a persona", "create a persona for X", "write up X as a persona", or "add N more VCs/founders/investors/journalists" to the library. DO NOT trigger for: using the persona library against an artifact (that's `synth-personas`), cutting a release, or editing personas in a project's private personas directory (different sourcing rules — consult the user directly).
 ---
 
 # create-persona
 
-A persona is a markdown file with a strict YAML frontmatter and nine required body sections. The bar is set by [assets/personas/billionaires/elon-musk.md](../../assets/personas/billionaires/elon-musk.md) and [assets/personas/vcs/marc-andreessen.md](../../assets/personas/vcs/marc-andreessen.md). The schema lives in [packages/core/src/types.ts](../../packages/core/src/types.ts) (PersonaFrontmatterSchema). The validation gate is `synth-personas validate-persona <path>` (or `npm run cli -- validate-persona <path>` in the master repo).
+A persona is a markdown file with a strict YAML frontmatter and nine required body sections. The bar is set by [assets/personas/billionaires/elon-musk.md](../../assets/personas/billionaires/elon-musk.md) and [assets/personas/vcs/marc-andreessen.md](../../assets/personas/vcs/marc-andreessen.md). The schema lives in [packages/core/src/types.ts](../../packages/core/src/types.ts) (PersonaFrontmatterSchema). The validation gate is `synth-personas validate-persona <path>` (inside a clone: `npm run cli -- validate-persona "$PWD/<path>"`, see Validate below).
 
 This skill captures the *process* — what to research, what to write, what to check — so output stays consistent across authors and batches.
 
@@ -19,13 +19,13 @@ This skill captures the *process* — what to research, what to write, what to c
 ## When NOT to use
 
 - The user has an artifact and wants reactions from the existing panel → use the `synth-personas` skill.
-- The user wants to ship the public mirror → use the `release-public` skill.
+- The user wants to publish a release → that is the repo's release process, not this skill.
 - The user wants to add a *private* persona to a project-specific private directory — same body schema, but **do not** verify against public sources; consult the user for source material directly.
 
 ## Prerequisites
 
-1. Working in the master repo (`/home/lensky/Dev/synth-persona/` — has `packages/` and `assets/` siblings). The public mirror should never be hand-edited.
-2. `npm run cli -- validate-persona <path>` runs (i.e. `packages/cli/` has been built or runs via tsx).
+1. Working at the root of a synth-personas clone (the directory with `packages/` and `assets/` side by side). Every path in this skill is relative to that root; run commands from there.
+2. `npm run cli -- validate-persona "$PWD/<path>"` runs (after `npm install && npm run build`).
 3. Web search is available for primary-source research. If it isn't, stop and tell the user — guessing quotes is a hard fail.
 
 ## The schema (must match exactly)
@@ -101,15 +101,15 @@ What each section needs:
 
 ```bash
 # Decide category and slug
-ls /home/lensky/Dev/synth-persona/assets/personas/        # existing categories
+ls assets/personas/        # existing categories
 # vcs/, billionaires/, media/, podcasters/, scientists/,
 # public_intellectuals/, dev_audience/, investors/, angels/, ...
 
 # Slug uniqueness check across ALL categories (slug is globally unique)
-grep -r "^slug:" /home/lensky/Dev/synth-persona/assets/personas/ | grep -i "your-slug"
+grep -r "^slug:" assets/personas/ | grep -i "your-slug"
 ```
 
-If the persona's natural category doesn't exist yet, **stop and ask the user** — adding a new category requires updating [scripts/build-public.allowlist.json](../../scripts/build-public.allowlist.json) (`copies` block; one entry under `assets/personas/<new-cat>`) and is a deliberate decision.
+If the persona's natural category doesn't exist yet, **stop and ask the user** — a new category is a deliberate decision, and it can change what a public build ships (see the publish gotcha under Anti-patterns).
 
 ### 2. Research (primary sources only)
 
@@ -145,9 +145,10 @@ Order the work:
 ### 4. Validate
 
 ```bash
-# Use an ABSOLUTE path — npm's workspace command changes cwd to packages/cli/
-cd /home/lensky/Dev/synth-persona
+# From the repo root, after `npm run build`. The $PWD prefix keeps the path absolute, which works however the CLI is started.
 npm run cli -- validate-persona "$PWD/assets/personas/<category>/<slug>.md"
+# or, with the CLI installed globally:
+synth-personas validate-persona assets/personas/<category>/<slug>.md
 ```
 
 Validator checks: Zod frontmatter schema, all 9 section headings present, body 250–1500 words, slug regex, category matches parent dir.
@@ -165,10 +166,10 @@ Open [assets/personas/billionaires/elon-musk.md](../../assets/personas/billionai
 
 ### 6. Update the index
 
-After a batch, regenerate `assets/personas/INDEX.md` (counts + per-category tables). If a script exists, use it; otherwise update by hand and confirm counts with:
+After a batch, regenerate `assets/personas/INDEX.md` (counts + per-category tables). If the repo has `scripts/regen-index.ts`, run it; otherwise update by hand and confirm counts with:
 
 ```bash
-find /home/lensky/Dev/synth-persona/assets/personas -name "*.md" \
+find assets/personas -name "*.md" \
   ! -name "INDEX.md" ! -name "_TEMPLATE.md" | wc -l
 ```
 
@@ -181,7 +182,7 @@ find /home/lensky/Dev/synth-persona/assets/personas -name "*.md" \
 - **Failure modes that are just "don't be generic"**. Name the *specific* way LLMs miss this person (e.g. "underplays the 2024 political shift" / "writes him as a generic tech bull").
 - **Body outside 250–1500 words**. Validator rejects. Aim 300–1400.
 - **Confidence inflation**. `high` requires the source density. Default `medium` is fine for solid-but-quiet subjects.
-- **Forgetting the new-category gotcha**. If you create `assets/personas/<newcat>/`, the public build skips it until [scripts/build-public.allowlist.json](../../scripts/build-public.allowlist.json) is updated. Mention this to the user.
+- **Forgetting the publish gotcha**. If the repo has `scripts/public-personas.txt`, its public build ships only the persona files listed there, one path per line: a new persona or category stays private until its path is added. Mention this to the user.
 
 ## Batch authoring
 
@@ -189,14 +190,13 @@ For N > 3 personas:
 
 1. Confirm category mapping for the whole batch before starting (avoid mid-batch re-categorization).
 2. Author in groups of ~10. One commit per group, message lists who was added.
-3. After each group: per-file `validate-persona` loop (absolute paths required — npm workspace re-cwds):
+3. After each group: per-file `validate-persona` loop from the repo root (the `$PWD` prefix keeps paths absolute):
    ```bash
-   cd /home/lensky/Dev/synth-persona
    for f in "$PWD"/assets/personas/<category>/*.md; do
      [ -f "$f" ] && npm run cli -- validate-persona "$f" || echo "FAIL: $f"
    done
    ```
-4. After all batches: regenerate INDEX.md, dry-run `node scripts/build-public.ts` to confirm no leaks.
+4. After all batches: regenerate INDEX.md. If the repo has `scripts/build-public.ts`, dry-run it to confirm no leaks.
 
 ## Notes
 

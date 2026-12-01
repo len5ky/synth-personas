@@ -2,10 +2,26 @@ export const API_BASE = "https://openrouter.ai/api/v1";
 
 export class RateLimited extends Error {
   readonly retryAfter: number | undefined;
-  constructor(message: string, retryAfter?: number) {
+  /** "429" for a plain rate limit, "in_flight_402" for OpenRouter's in-flight budget check. */
+  readonly kind: "429" | "in_flight_402";
+  constructor(message: string, retryAfter?: number, kind: "429" | "in_flight_402" = "429") {
     super(message);
     this.name = "RateLimited";
     this.retryAfter = retryAfter;
+    this.kind = kind;
+  }
+}
+
+/** Retry-After in seconds, from the header or from OpenRouter's error metadata.headers. */
+export function retryAfterSeconds(header: string | null, body: string): number | undefined {
+  const fromHeader = header != null && header.trim() !== "" ? Number(header) : NaN;
+  if (Number.isFinite(fromHeader)) return fromHeader;
+  try {
+    const parsed = JSON.parse(body) as { error?: { metadata?: { headers?: Record<string, unknown> } } };
+    const v = Number(parsed.error?.metadata?.headers?.["Retry-After"]);
+    return Number.isFinite(v) ? v : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -30,9 +46,42 @@ export class TransportError extends Error {
   }
 }
 
+export interface TextPart {
+  type: "text";
+  text: string;
+}
+
+export interface ImagePart {
+  type: "image_url";
+  image_url: { url: string };
+}
+
+export type ContentPart = TextPart | ImagePart;
+
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
-  content: string;
+  /** A plain string for text-only messages; an array of parts for multimodal ones. */
+  content: string | ContentPart[];
+}
+
+/** A text segment or an image (data URL or https URL) in a multimodal message. */
+export type MessageSegment = string | { imageUrl: string };
+
+/**
+ * Build message content from segments. Text-only input collapses to a plain
+ * string, so text artifact kinds send exactly what they always sent.
+ */
+export function buildMessageContent(segments: MessageSegment[]): string | ContentPart[] {
+  if (segments.every((s) => typeof s === "string")) return (segments as string[]).join("");
+  const parts: ContentPart[] = [];
+  for (const s of segments) {
+    if (typeof s === "string") {
+      if (s.length > 0) parts.push({ type: "text", text: s });
+    } else {
+      parts.push({ type: "image_url", image_url: { url: s.imageUrl } });
+    }
+  }
+  return parts;
 }
 
 export interface ChatRequest {
@@ -43,7 +92,18 @@ export interface ChatRequest {
   responseSchema?: unknown;
   responseSchemaName?: string;
   reasoning?: Record<string, unknown> | null;
+  /** OpenRouter provider routing (payload.provider); omitted when null/undefined. */
+  provider?: ProviderRouting | null;
+  /** How responseSchema is enforced. json_schema (default): strict schema; json_object: JSON mode only; none: no response_format. */
+  responseFormat?: ResponseFormatMode;
   extraParams?: Record<string, unknown>;
+}
+
+export type ResponseFormatMode = "json_schema" | "json_object" | "none";
+
+export interface ProviderRouting {
+  order?: string[];
+  allow_fallbacks?: boolean;
 }
 
 export interface ChatResponse {
@@ -95,9 +155,13 @@ export class OpenRouterClient {
     };
     if (req.maxTokens != null) payload.max_tokens = req.maxTokens;
     if (req.reasoning) payload.reasoning = req.reasoning;
+    if (req.provider) payload.provider = req.provider;
     if (req.extraParams) Object.assign(payload, req.extraParams);
 
-    if (req.responseSchema != null) {
+    const mode = req.responseFormat ?? "json_schema";
+    if (req.responseSchema != null && mode === "json_object") {
+      payload.response_format = { type: "json_object" };
+    } else if (req.responseSchema != null && mode === "json_schema") {
       payload.response_format = {
         type: "json_schema",
         json_schema: {
@@ -109,7 +173,7 @@ export class OpenRouterClient {
     }
 
     let resp = await this.send(payload);
-    if (resp.status === 400 && req.responseSchema != null) {
+    if (resp.status === 400 && req.responseSchema != null && mode === "json_schema") {
       payload.response_format = { type: "json_object" };
       resp = await this.send(payload);
     }
@@ -120,12 +184,16 @@ export class OpenRouterClient {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
-      return await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
+      const resp = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
         method: "POST",
         headers: this.headers,
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
+      // Read the body under the same timeout: OpenRouter can send headers early
+      // and stream keep-alive whitespace for minutes before the JSON arrives.
+      const text = await resp.text();
+      return new Response(text, { status: resp.status, headers: resp.headers });
     } catch (e) {
       throw new TransportError(`network failure: ${(e as Error).message}`);
     } finally {
@@ -135,14 +203,16 @@ export class OpenRouterClient {
 
   private async handle(resp: Response): Promise<ChatResponse> {
     if (resp.status === 429) {
-      const ra = resp.headers.get("Retry-After");
-      let retryAfter: number | undefined;
-      if (ra) {
-        const n = Number(ra);
-        if (!Number.isNaN(n)) retryAfter = n;
-      }
       const body = await resp.text();
-      throw new RateLimited(`429: ${body.slice(0, 500)}`, retryAfter);
+      throw new RateLimited(`429: ${body.slice(0, 500)}`, retryAfterSeconds(resp.headers.get("Retry-After"), body));
+    }
+    if (resp.status === 402) {
+      // OpenRouter's in-flight budget check is transient at high concurrency: retry it like a 429.
+      const body = await resp.text();
+      if (body.includes("in_flight_budget_exhausted")) {
+        throw new RateLimited(`402: ${body.slice(0, 500)}`, retryAfterSeconds(resp.headers.get("Retry-After"), body), "in_flight_402");
+      }
+      throw new ClientError(`402: ${body.slice(0, 500)}`);
     }
     if (resp.status >= 500 && resp.status < 600) {
       throw new ProviderError(`${resp.status}: ${(await resp.text()).slice(0, 500)}`);
@@ -150,11 +220,17 @@ export class OpenRouterClient {
     if (resp.status >= 400 && resp.status < 500) {
       throw new ClientError(`${resp.status}: ${(await resp.text()).slice(0, 500)}`);
     }
+    let body: ChatResponse;
     try {
-      return (await resp.json()) as ChatResponse;
+      body = (await resp.json()) as ChatResponse;
     } catch (e) {
       throw new ClientError(`failed to parse JSON response: ${(e as Error).message}`);
     }
+    // A 200 with no choices is an upstream failure reported in-band (usually an `error` object): retry it.
+    if (!Array.isArray(body.choices) || body.choices.length === 0) {
+      throw new ProviderError(`200 without choices: ${JSON.stringify(body).slice(0, 500)}`);
+    }
+    return body;
   }
 
   static extractText(response: ChatResponse): string {

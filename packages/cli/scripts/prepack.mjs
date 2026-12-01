@@ -55,15 +55,17 @@
 //   1. NEVER edit files under packages/cli/{assets,skills,.agents}/.
 //      They are gitignored and will be overwritten on the next `npm install`.
 //   2. ALWAYS edit canonical copies at the repo root.
-//   3. To ADD a new skill or persona category that should reach the public:
-//      a) Drop it at the repo root (skills/<name>/ or assets/personas/<cat>/).
-//      b) Add its path to `scripts/build-public.allowlist.json` (`copies`).
+//   3. To ADD a new skill that should reach the public:
+//      a) Drop it at the repo root (skills/<name>/ and .agents/skills/<name>/).
+//      b) Add its paths to `scripts/build-public.allowlist.json` (`copies`).
 //      c) The next `npm install` re-runs prepack and picks it up.
-//   4. To ADD a master-only skill or private persona category:
+//      To publish a persona, add its path to the persona manifest named by
+//      the allowlist's `personaManifest` key (one line per persona file).
+//   4. To ADD a master-only skill or private persona:
 //      a) Drop it at the repo root.
-//      b) DO NOT add it to `scripts/build-public.allowlist.json`.
+//      b) DO NOT add it to the allowlist or the persona manifest.
 //      c) It stays in master, never reaches the public mirror or the npm
-//         tarball.
+//         tarball (publish from the public clone, see below).
 //   5. To verify what would ship in the next publish:
 //         cd packages/cli && npm pack --dry-run
 // =============================================================================
@@ -108,10 +110,10 @@ const mode = allowlist === null ? "copy-all (public clone — no allowlist found
 console.log(`prepack: mode = ${mode}`);
 
 // Personas: copy the entire assets/personas/ tree. The repo-root view already
-// reflects the master-vs-public split — any category that's private to master
+// reflects the master-vs-public split — any persona that's private to master
 // lives only on disk in master and is filtered out by the public build script
-// before the public clone is ever created. So we don't need per-category
-// filtering here.
+// (which ships only the personas in its persona manifest) before the public
+// clone is ever created. So we don't need per-persona filtering here.
 {
   const srcRel = "assets/personas";
   const src = join(REPO_ROOT, srcRel);

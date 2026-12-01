@@ -1,6 +1,6 @@
 {
   "name": "@sociosim/synth-personas-cli",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Command-line interface for the synth-personas evaluation engine. Ships the bundled persona library and Codex/Claude Code skill files.",
   "type": "module",
   "bin": {
@@ -15,12 +15,13 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit --customConditions source",
     "start": "node --import tsx/esm src/index.ts",
     "test": "vitest run",
     "prepublishOnly": "npm run build",
     "_comment_prepare": "Mirrors assets/personas, skills/, and .agents/skills/ from the repo root into this package dir so that `npm pack` ships them. The mirrored copies under packages/cli/{assets,skills,.agents}/ are gitignored — NEVER edit them, ALWAYS edit the canonical copies at the repo root. See scripts/prepack.mjs for details.",
-    "prepare": "node scripts/prepack.mjs"
+    "prepare": "node scripts/prepack.mjs",
+    "dev": "bun --conditions=source src/index.ts"
   },
   "dependencies": {
     "@sociosim/synth-personas-core": "*",

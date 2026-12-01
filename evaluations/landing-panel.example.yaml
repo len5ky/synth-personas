@@ -1,0 +1,132 @@
+# Example: the dev_audience panel (10 personas) critiques one landing page.
+# Copy this file, then replace every <PLACEHOLDER> and every example.com URL.
+#
+# Flow (run from the repo root):
+#   1. Capture the page in a real browser (most landing pages render with JS,
+#      so curl only gets an empty shell):
+#        npm run capture -- https://example.com/ evaluations/captures/example
+#      This writes fold-1440.png, fold-390.png, full-1440.png, full-390.png
+#      and outline.md. If Playwright can't find Chromium, run
+#      `npx playwright-core install chromium` or set CHROMIUM_PATH.
+#   2. Fill glance_facts from the fold screenshot and outline.md: only what a
+#      visitor can read above the fold. Delete a key the page doesn't state.
+#      The glance pass is scored against these.
+#   3. Check the task and look at the prompts (no API calls):
+#        synth-personas validate-task evaluations/landing-panel.example.yaml
+#        synth-personas show-prompt evaluations/landing-panel.example.yaml -p hn-skeptic
+#   4. Run it (OPENROUTER_API_KEY in .env):
+#        synth-personas run evaluations/landing-panel.example.yaml --limit 2 --repeats 1
+#        synth-personas run evaluations/landing-panel.example.yaml
+#      Output: runs/<ts>-landing-panel-example/{personas/*.s<n>.json,aggregate.json,report.md}
+#
+# Each persona answers twice per sample. Pass 1 sees only the above-the-fold
+# screenshots for "five seconds": what the product is, who it's for, first
+# click, gut trust, whether they'd scroll on, and which price, trial,
+# platforms and account terms they read. Pass 2 sees the full page plus the
+# DOM outline, gets its own pass-1 answers quoted back, and scores the rubric.
+#
+# Comparing two versions of a page: capture each into its own dir, copy this
+# file once per capture, run both, then:
+#   npx tsx scripts/compare-landing-runs.ts <old run dir> <new run dir> \
+#     evaluations/captures/example-old evaluations/captures/example
+# For a fixed two-judge setup with paired deltas, use `synth-personas landing-critic` instead.
+name: "landing-panel-example"
+description: "Developer personas critique a landing page's layout, design, glanceability and buying intent."
+
+artifact:
+  kind: "landing_page"
+  title: "<PRODUCT NAME> landing page"
+  url: "https://example.com/"                     # the page you captured
+  path: "./captures/example"                      # capture dir holding outline.md
+  images:
+    - { path: "./captures/example/fold-1440.png", role: fold_desktop }
+    - { path: "./captures/example/fold-390.png", role: fold_mobile }
+    - { path: "./captures/example/full-1440.png", role: full_desktop }
+    # - { path: "./captures/example/full-390.png", role: full_mobile }
+  glance_facts:                                   # read off the fold; delete keys the page doesn't state
+    price: "<PRICE AS SHOWN, e.g. $19 one-time>"
+    trial: "<TRIAL AS SHOWN, e.g. 7 days>"
+    platforms: ["<PLATFORM 1>", "<PLATFORM 2>"]
+    account_required: false                       # true if the fold says you must sign up
+
+persona_selection:
+  categories: [dev_audience]
+  include_slugs: []
+  exclude_slugs: []
+  limit: null
+
+model:
+  default: "google/gemini-3-flash-preview"      # must accept image input
+  temperature: 0.7
+  max_tokens: 2000
+
+rubric:
+  - name: "first_glance_clarity"
+    description: "From the fold alone, can you tell what it does, which tools it works with, and whether it's for you? Penalize clever headlines that make you scroll to find out."
+    scale: [1, 10]
+    anchors:
+      "3": "I read the whole fold and still can't say what it does or which tools it works with."
+      "6": "I get the category but had to read the subhead twice to know if it's for me."
+      "9": "Headline plus one line told me what it is, which tools it covers, and that it's for me."
+  - name: "visual_hierarchy"
+    description: "Does your eye land on the right things in the right order (headline, proof, CTA), or does everything compete? Judge size, weight, contrast and spacing."
+    scale: [1, 10]
+    anchors:
+      "3": "Everything shouts at the same volume; my eye bounced around and landed on decoration."
+      "6": "Headline wins, but two or three secondary elements pull at me right after it."
+      "9": "Headline, then proof, then the button, in that order, without me trying."
+  - name: "cta_prominence"
+    description: "Is the next step obvious and low-friction for a developer (install, try free, read docs)? Is it clear what happens when you click, and what it costs?"
+    scale: [1, 10]
+    anchors:
+      "3": "I had to look for the button."
+      "6": "Found it, but it competes with the nav or other buttons."
+      "9": "The button is the first thing after the headline, and I know what it costs and what happens when I click."
+  - name: "trust_and_proof"
+    description: "Does anything make you believe it works and won't mess with your machine: a real product demo, privacy/network claims you can check, source, changelog, named users? Marketing adjectives don't count."
+    scale: [1, 10]
+    anchors:
+      "3": "Nothing here I could verify; it's adjectives and a mockup."
+      "6": "A believable demo and one or two checkable claims, but no source, changelog or real users."
+      "9": "I could verify the claims myself (source, network behavior, install counts or named users) before installing."
+  - name: "design_quality"
+    description: "Does it look made by people with taste who ship good dev tools (typography, color, restraint, polish), or like a template? Compare with the dev-tool sites you respect."
+    scale: [1, 10]
+    anchors:
+      "3": "Template or AI-generated look; inconsistent type and spacing."
+      "6": "Clean, competent dev-tool look, but interchangeable with a dozen others."
+      "9": "Distinctive and restrained; it looks like the people who made it sweat the details of their tools too."
+  - name: "mobile_fit"
+    description: "On a 390px phone screen, is the fold readable and does the CTA survive? Would you bother reading this on your phone after seeing it linked on HN or X?"
+    scale: [1, 10]
+    anchors:
+      "3": "On the phone the fold is cut off or unreadable and the button falls below the fold."
+      "6": "Readable on the phone, but I'd have to scroll to find the point or the button."
+      "9": "On the phone the headline, what it is and the button all fit on the first screen and read cleanly."
+  - name: "copy_credibility"
+    description: "Does the copy sound like a developer wrote it for developers: concrete, specific, no hype? Or does it read like marketing, AI filler, or jokes that cost clarity?"
+    scale: [1, 10]
+    anchors:
+      "3": "Hype, filler or jokes where facts should be; reads like marketing wrote it."
+      "6": "Mostly concrete, with a few lines that are cute instead of informative."
+      "9": "Every line is specific and checkable; sounds like a developer explaining their tool to another developer."
+
+extra_questions:
+  - id: "buying_intent"
+    prompt: "After seeing the whole page, how far would you actually go today?"
+    options: ["close the tab", "bookmark for later", "install the free version", "would pay"]
+  - id: "what_stopped_you"
+    prompt: "In one sentence: what stopped you from going one step further up that ladder? (If you'd pay, what almost stopped you.)"
+  - id: "one_change"
+    prompt: "The single change to this page that would move you one step up the intent ladder. Be specific: what to add, cut, or move."
+
+runner:
+  concurrency: 10
+  retry_max_attempts: 5
+  timeout_seconds: 120
+  repeats: 3                                      # 10 personas x 3 = 30 samples, 60 calls
+
+output:
+  dir: "../runs"
+  keep_raw_responses: true
+  synthesis: false

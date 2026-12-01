@@ -1,15 +1,16 @@
 interface:
   display_name: "Synth Personas"
   short_description:
-    "Generate panel-style feedback on a pitch/proposal artifact by fanning out
-    parallel LLM calls across a curated library of ~80 personas."
+    "Panel feedback on a pitch, doc, landing page or ad from a library of 163
+    personas, one LLM call per persona."
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.svg"
   brand_color: "#7C3AED"
   default_prompt:
     "Drive synth-personas to generate panel feedback on the user's artifact:
-    discover available personas, propose a rubric, write and validate a task
-    YAML, run in dev-mode with --limit 3 first, then run the full evaluation
+    pick the mode (informed_critic, landing_page or cold_viewer), discover
+    available personas, propose a rubric, write and validate a task YAML, run
+    with --limit 3 first, then run the full evaluation
     after the user confirms. Surface highlights from the resulting report.md."
 
 policy:

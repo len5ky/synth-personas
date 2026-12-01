@@ -1,0 +1,5 @@
+[
+  { "from": 0, "to": 3, "screen": "A laptop on a desk with a red failed-build badge. Text: \"tests failed again?\"", "heard": "[notification ping]" },
+  { "from": 3, "to": 7, "screen": "The same laptop; only two tests rerun and the badge turns green. Text: \"Example CI reruns only what broke\"", "heard": "\"Only rerun what broke.\"" },
+  { "from": 7, "to": 10, "screen": "The Example CI logo with the line \"Free for open source\"", "heard": "" }
+]

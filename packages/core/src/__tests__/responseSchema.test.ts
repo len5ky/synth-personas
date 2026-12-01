@@ -7,13 +7,13 @@ const baseTask: EvaluationTask = {
   description: null,
   artifact: { path: "x", kind: "pitch_deck", title: "T" },
   persona_selection: { categories: [], tags_any: [], tags_all: [], include_slugs: [], exclude_slugs: [], limit: null, shuffle: false },
-  model: { default: "google/gemini-3-flash-preview", temperature: 0.7, max_tokens: 2000, reasoning: null },
+  model: { provider: "openrouter", effort: "medium", default: "google/gemini-3-flash-preview", temperature: 0.7, max_tokens: 2000, reasoning: null },
   rubric: [
     { name: "feasibility", description: "?", scale: [1, 10] },
     { name: "impact", description: "?", scale: [1, 10] },
   ],
   extra_questions: [],
-  runner: { concurrency: 10, retry_max_attempts: 4, timeout_seconds: 90 },
+  runner: { concurrency: 10, retry_max_attempts: 4, timeout_seconds: 90, repeats: 1 },
   output: { dir: ".", keep_raw_responses: false, synthesis: false, synthesis_model: null },
 };
 
