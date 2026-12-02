@@ -1,0 +1,78 @@
+# Stages @sociosim/synth-personas-core and @sociosim/synth-personas-cli on npm
+# through trusted publishing (OIDC, no tokens). Nothing goes live until a
+# maintainer approves both staged versions with 2FA on npmjs.com.
+name: Stage npm release
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to publish (branch, tag or commit sha)
+        type: string
+        required: true
+        default: main
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: npm-stage-publish
+  cancel-in-progress: false
+
+jobs:
+  stage-publish:
+    if: github.repository == 'len5ky/synth-personas'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PUBLISH_REF: ${{ inputs.ref || github.ref }}
+    steps:
+      - name: Check out the requested ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.PUBLISH_REF }}
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Install npm 12
+        run: |
+          npm install -g npm@12
+          npm --version
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+      - name: Check package versions
+        run: |
+          core=$(node -p "require('./packages/core/package.json').version")
+          cli=$(node -p "require('./packages/cli/package.json').version")
+          echo "ref=$PUBLISH_REF core=$core cli=$cli"
+          if [ "$core" != "$cli" ]; then
+            echo "::error::core $core and cli $cli versions differ"
+            exit 1
+          fi
+          tag="${PUBLISH_REF#refs/tags/}"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            if [ "v$core" != "$tag" ]; then
+              echo "::error::tag $tag does not match package version $core"
+              exit 1
+            fi
+            echo "tag $tag matches package version $core"
+          fi
+
+      - name: Stage core
+        run: npm stage publish --access public -w @sociosim/synth-personas-core
+
+      - name: Stage cli
+        run: npm stage publish --access public -w @sociosim/synth-personas-cli
