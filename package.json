@@ -5,6 +5,10 @@
   "type": "module",
   "description": "Synthetic personas — Codex/Claude Code skills + TypeScript CLI for fan-out panel-style LLM feedback against 163 curated personas.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/len5ky/synth-personas.git"
+  },
   "workspaces": [
     "packages/*"
   ],

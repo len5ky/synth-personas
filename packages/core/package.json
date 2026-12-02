@@ -2,6 +2,15 @@
   "name": "@sociosim/synth-personas-core",
   "version": "0.3.0",
   "description": "Synth-persona evaluation engine — fan-out LLM calls to a panel of persona profiles and aggregate structured feedback.",
+  "homepage": "https://github.com/len5ky/synth-personas#readme",
+  "bugs": {
+    "url": "https://github.com/len5ky/synth-personas/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/len5ky/synth-personas.git",
+    "directory": "packages/core"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

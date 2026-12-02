@@ -76,3 +76,9 @@ jobs:
 
       - name: Stage cli
         run: npm stage publish --access public -w @sociosim/synth-personas-cli
+
+      # npm's OIDC code never logs the id_token or the exchanged token, and its
+      # log writer masks npm_ tokens and URL passwords.
+      - name: Show npm auth diagnostics
+        if: failure()
+        run: grep -hiE "oidc|trusted|provenance|E40[0-9]|E422|token exchange" ~/.npm/_logs/*.log | tail -60 || true

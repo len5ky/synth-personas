@@ -2,6 +2,15 @@
   "name": "@sociosim/synth-personas-cli",
   "version": "0.3.0",
   "description": "Command-line interface for the synth-personas evaluation engine. Ships the bundled persona library and Codex/Claude Code skill files.",
+  "homepage": "https://github.com/len5ky/synth-personas#readme",
+  "bugs": {
+    "url": "https://github.com/len5ky/synth-personas/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/len5ky/synth-personas.git",
+    "directory": "packages/cli"
+  },
   "type": "module",
   "bin": {
     "synth-personas": "./dist/index.js"
